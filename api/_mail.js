@@ -82,7 +82,7 @@ function renderConfirmation(o) {
       step(2, 'Proposition sur mesure', 'Vous recevez un devis personnalisé, sans minimum de commande.') +
       step(3, 'Validation et production', 'Une fois le devis validé, nous lançons la réalisation dans notre atelier.') +
     '</table></td></tr>') +
-    '<tr><td style="padding:6px 36px 0"><p style="margin:0;font-size:14px;line-height:1.65;color:#2b3550">Une précision à nous apporter ? Répondez simplement à cet e-mail ou appelez-nous au <a href="tel:+33628139880" style="color:' + BLUE + ';text-decoration:none;font-weight:700">06 28 13 98 80</a>.</p></td></tr>' +
+    '<tr><td style="padding:6px 36px 0"><p style="margin:0;font-size:14px;line-height:1.65;color:#2b3550">Une précision à nous apporter ? Répondez simplement à cet e-mail ou appelez-nous au <a href="tel:+33756841395" style="color:' + BLUE + ';text-decoration:none;font-weight:700">07 56 84 13 95</a>.</p></td></tr>' +
     '<tr><td style="padding:24px 36px 8px">' + (site ? btn(site + '/realisations', 'Voir nos réalisations', true) + btn(site + '/compte', 'Mon espace client', false) : '') + '</td></tr>' +
     '<tr><td style="padding:14px 36px 30px"><div style="border-top:1px solid #e6eaf2;padding-top:16px;font-size:12px;line-height:1.6;color:#8a94ab">CMR Personnalisation — 1 place de la gare, Clairoix, 60280 Compiègne<br>Vous recevez cet e-mail car vous avez effectué une demande sur notre site.</div></td></tr>' +
     '</table></td></tr></table></body></html>';
