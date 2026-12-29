@@ -243,9 +243,16 @@
     var forgot = mode === 'recovery' ? null : h('button', {
       class: 'btn-a ghost sm', type: 'button', style: 'margin:14px auto 0;display:flex', text: 'Mot de passe oublié', onclick: function () {
         if (!email.value.trim()) { err.hidden = false; err.textContent = 'Saisissez d\'abord votre adresse e-mail.'; return; }
-        sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + location.pathname }).then(function () {
-          toast('Si ce compte existe, un e-mail de réinitialisation vient d\'être envoyé.', 'ok');
-        });
+        err.hidden = true; forgot.disabled = true;
+        sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + location.pathname }).then(function (r) {
+          forgot.disabled = false;
+          if (r && r.error) {
+            err.hidden = false;
+            err.textContent = /rate|seconds|too many/i.test(r.error.message || '') ? 'Un e-mail vient d\'être demandé. Patientez une minute avant de réessayer.' : 'L\'e-mail n\'a pas pu être envoyé (' + (r.error.message || 'erreur') + '). Réessayez, ou contactez DamCompany.';
+            return;
+          }
+          toast('Si cette adresse correspond à un compte, un e-mail de réinitialisation vient d\'être envoyé. Pensez à regarder dans les courriers indésirables.', 'ok');
+        }).catch(function () { forgot.disabled = false; err.hidden = false; err.textContent = 'Connexion impossible pour le moment. Réessayez.'; });
       }
     });
     app.appendChild(h('div', { class: 'login' }, h('div', { class: 'login-card' },
