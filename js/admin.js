@@ -289,7 +289,7 @@
 
   /* ============================== Coquille + routeur ============================== */
   var ROUTES = [
-    ['dashboard', 'Tableau de bord'], ['demandes', 'Demandes'], ['commandes', 'Commandes'], ['clients', 'Clients'], ['stock', 'Stock'], ['produits', 'Produits du site'],
+    ['dashboard', 'Tableau de bord'], ['demandes', 'Demandes'], ['commandes', 'Commandes'], ['clients', 'Clients'], ['stock', 'Stock'], ['catalogue', 'Catalogue'], ['produits', 'Produits du simulateur'],
     ['realisations', 'Réalisations'], ['contenus', 'Contenus du site'], ['medias', 'Médias']
   ];
   var VIEWS = {};
@@ -840,8 +840,164 @@
             return h('div', { class: 'cms-row' }, h('div', { class: 'r-h' }, h('label', { for: 'c-' + c.cle }, h('b', { text: c.libelle })), h('code', { text: c.cle })), ctrl, h('div', null, save));
           }))));
       });
+      var sInp = h('input', { class: 'in', type: 'search', placeholder: 'Rechercher un texte (un mot, une page…)', 'aria-label': 'Rechercher un texte' });
+      box.insertBefore(h('div', { class: 'tools' }, sInp), box.children[1] || null);
+      sInp.addEventListener('input', function () {
+        var t = norm(sInp.value);
+        box.querySelectorAll('.cms-group').forEach(function (g) {
+          var any = false;
+          g.querySelectorAll('.cms-row').forEach(function (r) {
+            var f = r.querySelector('input,textarea'), ok = !t || norm(r.textContent + ' ' + (f ? f.value : '') + ' ' + g.textContent.slice(0, 40)).indexOf(t) > -1;
+            r.style.display = ok ? '' : 'none'; if (ok) any = true;
+          });
+          g.style.display = any ? '' : 'none';
+        });
+      });
     });
   };
+
+  /* ============================== Catalogue (produits affichés sur la page Catalogue) ============================== */
+  var CAT_RUBS = [['tshirts', 'T-shirts'], ['polos', 'Polos'], ['sweats', 'Sweats & polaires'], ['vestes', 'Vestes & blousons'], ['hv', 'Haute visibilité'], ['chemises', 'Chemises'], ['pantalons', 'Pantalons'], ['metiers', 'Métiers & travail'], ['sport', 'Sport'], ['chaussures', 'Chaussures'], ['bebe', 'Bébé'], ['casquettes', 'Casquettes & bonnets'], ['sacs', 'Sacs'], ['boissons', 'Gourdes, mugs & tasses'], ['cles', 'Porte-clés & badges'], ['bureau', 'Stylos & papeterie'], ['tech', 'High-tech'], ['accessoires', 'Autres objets'], ['autres', 'Non classé (hors rubriques)']];
+  var CAT_GENRES = [['Mixte', 'Mixte'], ['Homme', 'Homme'], ['Femme', 'Femme'], ['Enfant', 'Enfant']];
+  var CAT_BEST = [['auto', 'Selon la liste actuelle'], ['oui', 'Oui : en best seller'], ['non', 'Non : retirer des best sellers']];
+  VIEWS.catalogue = function (box, actions) {
+    actions.appendChild(h('button', { class: 'btn-a', type: 'button', text: '+ Nouveau produit', onclick: function () { editCatalogue(null); } }));
+    clear(box);
+    var PAGE = 60, offset = 0, rows = [], total = 0, req = 0;
+    var q = h('input', { class: 'in', type: 'search', placeholder: 'Rechercher un produit (nom)…', 'aria-label': 'Rechercher' });
+    var rub = h('select', { class: 'sel', 'aria-label': 'Rubrique' }, h('option', { value: '', text: 'Toutes les rubriques' }), CAT_RUBS.map(function (r) { return h('option', { value: r[0], text: r[1] }); }));
+    var flt = h('select', { class: 'sel', 'aria-label': 'Filtre' }, [['', 'Tous les produits'], ['modifie', 'Modifiés dans l\'admin'], ['masque', 'Masqués du site'], ['prix', 'Avec prix affiché'], ['best', 'Best sellers'], ['admin', 'Ajoutés à la main']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+    var info = h('p', { class: 'muted', style: 'margin:0 0 10px;font-size:.84rem' });
+    var out = h('div'), more = h('button', { class: 'btn-a ghost', type: 'button', text: 'Afficher plus', style: 'margin:14px auto 0;display:block' });
+    box.appendChild(h('p', { class: 'muted', style: 'margin-bottom:14px;font-size:.86rem', text: 'Les produits de la page « Catalogue » du site. Cliquez sur un produit pour modifier son nom, sa description, sa rubrique, son prix ou le masquer. Vos modifications sont conservées lors des mises à jour automatiques du catalogue.' }));
+    box.appendChild(h('div', { class: 'tools' }, q, rub, flt)); box.appendChild(info); box.appendChild(out); box.appendChild(more);
+    function query() {
+      var r = sb.from('catalogue_public').select('ref,nom,image,rubrique,genre,best,masque,prix_public,modifie,source', { count: 'exact' }).order('nom').order('ref');
+      var t = q.value.replace(/[%,()*\\"]/g, ' ').trim();
+      if (t) t.split(/\s+/).forEach(function (w) { r = r.ilike('nom', '%' + w + '%'); });
+      if (rub.value) r = r.eq('rubrique', rub.value);
+      if (flt.value === 'modifie') r = r.eq('modifie', true);
+      else if (flt.value === 'masque') r = r.eq('masque', true);
+      else if (flt.value === 'prix') r = r.not('prix_public', 'is', null);
+      else if (flt.value === 'best') r = r.not('best', 'is', null);
+      else if (flt.value === 'admin') r = r.eq('source', 'admin');
+      return r.range(offset, offset + PAGE - 1);
+    }
+    function draw() {
+      clear(out);
+      if (!rows.length) { out.appendChild(h('div', { class: 'card-a empty-a', text: 'Aucun produit trouvé.' })); }
+      else out.appendChild(tableOf([
+        { label: '', cell: function (x) { return x.image ? h('img', { class: 'thumb', src: img(x.image), alt: '', loading: 'lazy' }) : h('div', { class: 'thumb empty', text: 'Photo' }); } },
+        { label: 'Produit', cell: function (x) { return h('span', null, h('b', { text: x.nom }), h('div', { class: 'muted', style: 'font-size:.78rem', text: label(CAT_RUBS, x.rubrique) + ' · ' + (x.genre || '') })); } },
+        { label: 'Prix affiché', cell: function (x) { return x.prix_public || '—'; }, muted: true },
+        { label: 'Best', cell: function (x) { return x.best != null ? '★ ' + x.best : '—'; }, muted: true },
+        { label: 'État', cell: function (x) {
+          return h('span', { style: 'display:inline-flex;gap:6px;flex-wrap:wrap' },
+            h('span', { class: 'pill ' + (x.masque ? 's-off' : 's-ok'), text: x.masque ? 'Masqué' : 'Visible' }),
+            x.source === 'admin' ? h('span', { class: 'pill s-nouvelle', text: 'Ajouté' }) : (x.modifie ? h('span', { class: 'pill s-nouvelle', text: 'Modifié' }) : null));
+        } }
+      ], rows, editCatalogue));
+      info.textContent = total + ' produit' + (total > 1 ? 's' : '') + (rows.length < total ? ' · ' + rows.length + ' affichés' : '');
+      more.hidden = rows.length >= total;
+    }
+    function load(reset) {
+      var my = ++req; if (reset) { offset = 0; rows = []; }
+      return query().then(function (r) {
+        if (my !== req) return;
+        if (r.error) { toast(errText(r.error), 'err'); return; }
+        total = r.count || 0; rows = rows.concat(r.data || []); offset = rows.length; draw();
+      });
+    }
+    var tmr; q.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(function () { load(true); }, 300); });
+    rub.addEventListener('change', function () { load(true); }); flt.addEventListener('change', function () { load(true); });
+    more.addEventListener('click', function () { load(false); });
+    return load(true);
+  };
+
+  function catPriceFields() {
+    return [
+      { name: 'masque', label: 'Masquer ce produit du site', type: 'checkbox', full: true },
+      { name: 'prix', label: 'Prix (€)', type: 'number', min: 0, step: '0.01', hint: 'Interne : n\'apparaît sur le site que si la case ci-dessous est cochée.' },
+      { name: 'prix_mention', label: 'Mention devant le prix', hint: 'Ex. À partir de, Dès, Prix indicatif.' },
+      { name: 'afficher_prix', label: 'Afficher ce prix sur le site', type: 'checkbox', full: true }
+    ];
+  }
+  function catSaveModifs(ref, v, extra) {
+    if (v.afficher_prix && v.prix == null) return Promise.resolve(new Error('Indiquez un prix, ou décochez « Afficher ce prix sur le site ».'));
+    var o = Object.assign({ ref: ref, masque: !!v.masque, prix: v.prix, afficher_prix: !!v.afficher_prix, prix_mention: v.prix_mention, best_mode: v.best_mode || 'auto', best: v.best_mode === 'oui' ? (v.best || 1) : null }, extra || {});
+    return sb.from('catalogue_modifs').upsert(o, { onConflict: 'ref' }).then(function (r) { return r.error || null; });
+  }
+  function editCatalogue(x) {
+    if (!x) { catForm(null, null); return; }
+    Promise.all([
+      sb.from('catalogue_public').select('*').eq('ref', x.ref).single(),
+      sb.from('catalogue_modifs').select('*').eq('ref', x.ref).maybeSingle()
+    ]).then(function (r) {
+      if (r[0].error) { toast(errText(r[0].error), 'err'); return; }
+      catForm(r[0].data, r[1].data || null);
+    });
+  }
+  function catForm(p, mod) {
+    var isNew = !p, custom = isNew || p.source === 'admin';
+    var vals = isNew ? { rubrique: 'accessoires', genre: 'Mixte', best_mode: 'auto' } : Object.assign({}, p, {
+      masque: mod ? mod.masque : p.masque, prix: mod ? mod.prix : null, prix_mention: mod ? mod.prix_mention : null, afficher_prix: mod ? mod.afficher_prix : false,
+      best_mode: mod ? mod.best_mode : 'auto', best: mod && mod.best != null ? mod.best : p.best,
+      photo1: p.image, photo2: ((p.coloris && p.coloris[0] && p.coloris[0].views) || [])[0] || '', photo3: ((p.coloris && p.coloris[0] && p.coloris[0].views) || [])[1] || '',
+      coloris_noms: (p.coloris || []).map(function (c) { return c.nom; }).filter(Boolean).join(', ')
+    });
+    var fields = [
+      { name: 'nom', label: 'Nom du produit', required: true, full: true, maxlength: 140 },
+      { name: 'rubrique', label: 'Rubrique', type: 'select', options: CAT_RUBS, required: true },
+      { name: 'genre', label: 'Public', type: 'select', options: CAT_GENRES },
+      { name: 'description', label: 'Description', type: 'textarea', full: true, rows: 6, hint: 'Une ligne = une puce sur la fiche produit.' }
+    ];
+    if (custom) {
+      fields.push({ name: 'composition', label: 'Composition / matière', full: true });
+      fields.push({ name: 'coloris_noms', label: 'Coloris', full: true, hint: 'Séparés par des virgules. Ex. Noir, Blanc, Bleu marine. Laisser vide si un seul coloris.' });
+      fields.push({ name: 'photo1', custom: function (v) { return imageField(v, 'Photo principale (obligatoire)'); } });
+      fields.push({ name: 'photo2', custom: function (v) { return imageField(v, 'Photo 2 (facultatif)'); } });
+      fields.push({ name: 'photo3', custom: function (v) { return imageField(v, 'Photo 3 (facultatif)'); } });
+    }
+    fields.push({ name: 'best_mode', label: 'Best seller', type: 'select', options: CAT_BEST });
+    fields.push({ name: 'best', label: 'Position dans les best sellers', type: 'number', min: 1, hint: '1 = affiché en premier. Utilisé si « Oui » est choisi.' });
+    fields = fields.concat(catPriceFields());
+    var extraLeft = [];
+    if (!isNew && !custom && mod) extraLeft.push(h('button', { class: 'btn-a ghost', type: 'button', text: 'Rétablir l\'original', onclick: function () {
+      confirmBox('Supprimer vos modifications sur ce produit et revenir à la version d\'origine ?').then(function (ok) {
+        if (!ok) return;
+        sb.from('catalogue_modifs').delete().eq('ref', p.ref).then(function (r) { if (r.error) toast(errText(r.error), 'err'); else { toast('Produit rétabli.', 'ok'); closeAll(); reload(); } });
+      });
+    } }));
+    var m = formModal({
+      title: isNew ? 'Nouveau produit' : p.nom, wide: true, values: vals, fields: fields, extraLeft: extraLeft,
+      onSave: function (v) {
+        if (custom) {
+          if (!v.photo1) return new Error('Ajoutez la photo principale du produit.');
+          var views = [v.photo2, v.photo3].filter(Boolean);
+          var names = (v.coloris_noms || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          if (!names.length) names = [''];
+          var coloris = names.map(function (n) { return { nom: n, image: v.photo1, views: views }; });
+          var body = { nom: v.nom, rubrique: v.rubrique, genre: v.genre, description: v.description, composition: v.composition, image: v.photo1, coloris: coloris };
+          var ref = isNew ? 'CMR-A' + Math.random().toString(16).slice(2, 8).toUpperCase() : p.ref;
+          var w = isNew ? sb.from('catalogue_public').insert(Object.assign({ ref: ref, source: 'admin', tailles: [], couleurs: [], nouveaute: false }, body))
+                        : sb.from('catalogue_public').update(body).eq('ref', ref);
+          return w.then(function (r) {
+            if (r.error) return r.error;
+            return catSaveModifs(ref, v).then(function (e) { if (e) return e; toast('Produit enregistré.', 'ok'); reload(); });
+          });
+        }
+        var ov = {};
+        ['nom', 'description', 'rubrique', 'genre'].forEach(function (k) { ov[k] = (v[k] !== p[k] && v[k] != null) ? v[k] : (mod ? mod[k] : null); });
+        return catSaveModifs(p.ref, v, ov).then(function (e) { if (e) return e; toast('Produit enregistré.', 'ok'); reload(); });
+      },
+      onDelete: custom && !isNew ? function () {
+        return sb.from('catalogue_modifs').delete().eq('ref', p.ref).then(function () { return sb.from('catalogue_public').delete().eq('ref', p.ref); }).then(function (r) { if (!r.error) { toast('Produit supprimé.', 'ok'); reload(); } return r.error; });
+      } : null,
+      deleteMsg: 'Supprimer ce produit du catalogue ?'
+    });
+    if (!custom) m.body.insertBefore(h('p', { class: 'muted', style: 'margin-bottom:12px;font-size:.84rem', text: 'Produit du catalogue fournisseur : les photos et coloris sont gérés automatiquement. Vous pouvez modifier le nom, la description, la rubrique, le prix, le best seller, ou le masquer.' }), m.body.firstChild);
+  }
+  function closeAll() { openModals.slice().forEach(function (mm) { mm.close(); }); }
 
   /* ============================== Médias ============================== */
   VIEWS.medias = function (box) {

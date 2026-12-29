@@ -11,7 +11,7 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function safeImg(u) { u = typeof u === 'string' ? u.split(',')[0].trim() : ''; return /^https:\/\//.test(u) ? u : ''; }
   function plural(n, w) { return n + ' ' + w + (n > 1 ? 's' : ''); }
-  var COLS = 'best,ref,nom,image,genre,rubrique,tailles,coloris,nouveaute,description,composition';
+  var COLS = 'best,ref,nom,image,genre,rubrique,tailles,coloris,nouveaute,description,composition,prix_public';
 
   var SYN = { tshirt: ['t-shirt', 'tee-shirt', 'tee shirt', 't shirt', 'teeshirt', ' tshirt', 'tshirt*'], casquette: ['casquette', 'cap *', '* cap *'], casquettes: ['casquette', 'cap *', '* cap *'], gourde: ['gourde', 'bouteille', 'bottle'], gourdes: ['gourde', 'bouteille', 'bottle'], bonnet: ['bonnet', 'beanie', 'gorro'], bonnets: ['bonnet', 'beanie', 'gorro'], blouson: ['blouson', 'veste', 'cazadora', 'chaqueta'], veste: ['veste', 'cazadora', 'chaqueta'], vestes: ['veste', 'cazadora', 'chaqueta'], gilet: ['gilet', 'chaleco'], gilets: ['gilet', 'chaleco'], chemise: ['chemise', 'camisa'], chemises: ['chemise', 'camisa'], pantalon: ['pantalon', 'pantalón'], pantalons: ['pantalon', 'pantalón'], sweat: ['sweat', 'sudadera'], sweats: ['sweat', 'sudadera'], hoodie: ['hoodie', 'hooded', 'capuche', 'sudadera con capucha'], sac: ['sac', 'bag'], sacs: ['sac', 'bag'] };
   function url(deep) {
@@ -36,6 +36,7 @@
     var b = el('div', 'gal-body'); if (p.nouveaute) b.appendChild(el('p', 'cat-new', 'Nouveauté'));
     b.appendChild(el('h3', null, p.nom));
     var sub = [p.genre, cols.length ? plural(cols.length, 'coloris') : ''].filter(Boolean).join(' · '); if (sub) b.appendChild(el('p', 'cat-sub', sub));
+    if (p.prix_public) b.appendChild(el('p', 'cat-price', p.prix_public));
     var act = el('div', 'gal-act'), bt = el('button', 'btn btn-outline btn-lg'); bt.type = 'button'; bt.appendChild(el('span', null, 'Voir le détail')); act.appendChild(bt); b.appendChild(act); c.appendChild(b);
     [op, bt].forEach(function (x) { x.addEventListener('click', function () { openLb(p, x); }); });
     return c;
@@ -44,6 +45,7 @@
     var my = ++state.req; if (reset) { state.deep = false; state.offset = 0; grid.textContent = ''; $('cat-more').hidden = true; $('cat-empty').hidden = true; $('cat-count').textContent = 'Chargement…'; }
     function get(deep) {
       return fetch(url(deep), { headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, Prefer: 'count=exact' } }).then(function (r) {
+        if (!r.ok && /prix_public/.test(COLS)) { COLS = COLS.replace(',prix_public', ''); return get(deep); }
         if (!r.ok) throw new Error('http'); var m = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); state.total = m ? +m[1] : 0; return r.json();
       });
     }
@@ -92,7 +94,7 @@
   }
   function openLb(p, btn) {
     cur = p; opener = btn; if (!(p.coloris && p.coloris.length)) return;
-    $('cat-lb-t').textContent = p.nom; $('cat-lb-m').textContent = p.genre || '';
+    $('cat-lb-t').textContent = p.nom; $('cat-lb-m').textContent = [p.genre, p.prix_public].filter(Boolean).join(' · ');
     var cs = $('cat-colors'); cs.textContent = '';
     p.coloris.forEach(function (c, i) { var b = el('button'); b.type = 'button'; b.title = c.nom || ''; b.setAttribute('aria-label', 'Coloris ' + (c.nom || i + 1)); var u = safeImg(c.swatch) || safeImg(c.image) || photos(c)[0]; if (u) { var t = document.createElement('img'); t.src = u; t.alt = ''; t.loading = 'lazy'; t.referrerPolicy = 'no-referrer'; b.appendChild(t); } b.addEventListener('click', function () { pickColor(i); }); cs.appendChild(b); });
     cs.hidden = p.coloris.length < 2;
