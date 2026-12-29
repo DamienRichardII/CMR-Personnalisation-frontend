@@ -1,6 +1,6 @@
 {
   "cleanUrls": true,
-  "redirects": [{ "source": "/galerie", "destination": "/catalogue", "permanent": true }, { "source": "/galerie.html", "destination": "/catalogue", "permanent": true }],
+  "redirects": [{ "source": "/galerie", "destination": "/catalogue", "permanent": true }, { "source": "/galerie.html", "destination": "/catalogue", "permanent": true }, { "source": "/compte", "destination": "/", "permanent": false }, { "source": "/compte.html", "destination": "/", "permanent": false }],
   "headers": [
     {
       "source": "/(.*)",
